@@ -1,0 +1,41 @@
+[
+  {
+    "model": "Random Forest",
+    "precision": 0.9943,
+    "recall": 0.9993,
+    "f1_score": 0.9968,
+    "auc_roc": 0.9994,
+    "fpr": 0.0143,
+    "TP": 37107,
+    "TN": 14711,
+    "FP": 213,
+    "FN": 26,
+    "train_time": 26.7
+  },
+  {
+    "model": "XGBoost",
+    "precision": 0.9955,
+    "recall": 0.9975,
+    "f1_score": 0.9965,
+    "auc_roc": 0.9997,
+    "fpr": 0.0113,
+    "TP": 37040,
+    "TN": 14756,
+    "FP": 168,
+    "FN": 93,
+    "train_time": 2.38
+  },
+  {
+    "model": "Neural Network",
+    "precision": 0.9959,
+    "recall": 0.9968,
+    "f1_score": 0.9964,
+    "auc_roc": 0.9997,
+    "fpr": 0.0102,
+    "TP": 37016,
+    "TN": 14772,
+    "FP": 152,
+    "FN": 117,
+    "train_time": 176.9
+  }
+]

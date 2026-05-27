@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DDoS Detection Dashboard</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0d1117;
+      color: #c9d1d9;
+      min-height: 100vh;
+    }
+
+    /* ── Top Nav ─────────────────────────────────────────────── */
+    header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #f0f6fc;
+    }
+    .brand-icon { font-size: 1.4rem; }
+    .brand-sub { font-size: 0.75rem; font-weight: 400; color: #8b949e; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: #8b949e;
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #3fb950;
+      display: inline-block;
+      animation: pulse 2s infinite;
+    }
+    .status-dot.red { background: #f85149; animation: none; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* ── Layout ──────────────────────────────────────────────── */
+    main { max-width: 1440px; margin: 0 auto; padding: 24px; }
+
+    /* ── Stat Cards ──────────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 16px 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .stat-card.green::before  { background: #3fb950; }
+    .stat-card.red::before    { background: #f85149; }
+    .stat-card.yellow::before { background: #d29922; }
+    .stat-card.blue::before   { background: #58a6ff; }
+    .stat-card.purple::before { background: #bc8cff; }
+    .stat-card.orange::before { background: #fb8500; }
+
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8b949e;
+      margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #f0f6fc;
+      line-height: 1;
+    }
+    .stat-sub {
+      font-size: 0.72rem;
+      color: #8b949e;
+      margin-top: 6px;
+    }
+
+    /* ── Section ─────────────────────────────────────────────── */
+    .section {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    .section-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #f0f6fc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 20px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      color: #8b949e;
+    }
+    .badge.red    { border-color: #f85149; color: #f85149; background: #3d1a18; }
+    .badge.yellow { border-color: #d29922; color: #d29922; background: #2d2009; }
+    .badge.green  { border-color: #3fb950; color: #3fb950; background: #0f2a15; }
+
+    /* ── Table ───────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th {
+      padding: 10px 16px;
+      text-align: left;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #8b949e;
+      border-bottom: 1px solid #30363d;
+      background: #0d1117;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 16px;
+      border-bottom: 1px solid #21262d;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #1c2128; }
+
+    .ip-badge {
+      font-family: 'Courier New', monospace;
+      background: #21262d;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 0.8rem;
+      color: #79c0ff;
+    }
+
+    .risk-high   { color: #f85149; font-weight: 700; }
+    .risk-medium { color: #d29922; font-weight: 700; }
+    .risk-low    { color: #3fb950; font-weight: 600; }
+
+    .method-tag {
+      background: #21262d;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      color: #79c0ff;
+    }
+    .action-blocked      { color: #f85149; font-weight: 700; }
+    .action-rate_limited { color: #d29922; font-weight: 700; }
+    .action-monitored    { color: #8b949e; }
+    .action-manually_unblocked { color: #3fb950; }
+
+    /* ── Unblock Button ──────────────────────────────────────── */
+    .btn-unblock {
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #3fb950;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-unblock:hover {
+      background: #0f2a15;
+      border-color: #3fb950;
+    }
+    .btn-unblock:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* ── XAI Expand ──────────────────────────────────────────── */
+    .xai-summary {
+      color: #8b949e;
+      font-size: 0.78rem;
+      max-width: 260px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .xai-summary:hover { color: #c9d1d9; text-decoration: underline dotted; }
+
+    /* ── XAI Modal ───────────────────────────────────────────── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 28px;
+      max-width: 560px;
+      width: 90%;
+      position: relative;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #f0f6fc;
+      margin-bottom: 16px;
+      padding-right: 32px;
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px; right: 16px;
+      background: none;
+      border: none;
+      color: #8b949e;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .modal-close:hover { color: #f0f6fc; }
+    .modal-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      align-items: flex-start;
+    }
+    .modal-label {
+      color: #8b949e;
+      min-width: 110px;
+      flex-shrink: 0;
+    }
+    .modal-value { color: #c9d1d9; word-break: break-word; }
+    .modal-indicators {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .indicator-pill {
+      background: #3d1a18;
+      border: 1px solid #f85149;
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      color: #f85149;
+    }
+
+    /* ── Alert Toast ─────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: #0f2a15;
+      border: 1px solid #3fb950;
+      border-radius: 8px;
+      padding: 12px 20px;
+      color: #3fb950;
+      font-size: 0.85rem;
+      z-index: 9999;
+      transition: opacity 0.4s;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+    #toast.error {
+      background: #3d1a18;
+      border-color: #f85149;
+      color: #f85149;
+    }
+
+    /* ── Empty State ─────────────────────────────────────────── */
+    .empty {
+      text-align: center;
+      color: #8b949e;
+      padding: 32px;
+      font-size: 0.85rem;
+    }
+
+    /* ── Progress bar (rate limit remaining) ─────────────────── */
+    .bar-wrap {
+      background: #21262d;
+      border-radius: 3px;
+      height: 5px;
+      width: 100px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: #f85149;
+      transition: width 0.5s;
+    }
+
+    /* ── Refresh indicator ───────────────────────────────────── */
+    .refresh-indicator {
+      font-size: 0.75rem;
+      color: #8b949e;
+    }
+    .spin {
+      display: inline-block;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Live Log ────────────────────────────────────────────── */
+    .live-log {
+      font-family: 'Courier New', monospace;
+      font-size: 0.75rem;
+      background: #0d1117;
+      border-radius: 6px;
+      padding: 12px 16px;
+      height: 180px;
+      overflow-y: auto;
+      color: #8b949e;
+    }
+    .log-line { margin-bottom: 3px; line-height: 1.4; }
+    .log-attack { color: #f85149; }
+    .log-block  { color: #d29922; }
+    .log-normal { color: #3fb950; }
+    .log-info   { color: #58a6ff; }
+
+    /* ── Two-col layout ──────────────────────────────────────── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ────────────────────────────────────────────────────── -->
+<header>
+  <div class="brand">
+    <span class="brand-icon">🛡️</span>
+    <div>
+      DDoS Detection &amp; Mitigation
+      <div class="brand-sub">Mesanite Software Solutions · MTech Project</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="connection-status"><span class="status-dot" id="status-dot"></span> <span id="status-text">Connecting…</span></span>
+    <span class="refresh-indicator"><span class="spin">↻</span> auto-refresh 3s</span>
+    <span id="last-updated">—</span>
+  </div>
+</header>
+
+<!-- ── Main ──────────────────────────────────────────────────────── -->
+<main>
+
+  <!-- Stat Cards -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-label">Total Requests</div>
+      <div class="stat-value" id="stat-requests">—</div>
+      <div class="stat-sub">since middleware start</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Attacks Detected</div>
+      <div class="stat-value" id="stat-attacks">—</div>
+      <div class="stat-sub">all time</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">IPs Blocked Now</div>
+      <div class="stat-value" id="stat-blocked">—</div>
+      <div class="stat-sub">active blocks</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Rate Limited</div>
+      <div class="stat-value" id="stat-rate-limited">—</div>
+      <div class="stat-sub">MEDIUM risk IPs</div>
+    </div>
+    <div class="stat-card purple">
+      <div class="stat-label">Total Mitigations</div>
+      <div class="stat-value" id="stat-mitigations">—</div>
+      <div class="stat-sub">blocks + rate limits</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">Monitored</div>
+      <div class="stat-value" id="stat-monitored">—</div>
+      <div class="stat-sub">LOW risk, forwarded</div>
+    </div>
+  </div>
+
+  <!-- Blocked IPs + Live Log side by side -->
+  <div class="two-col">
+
+    <!-- Blocked IPs -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">
+          🚫 Currently Blocked IPs
+          <span class="badge red" id="blocked-count">0</span>
+        </div>
+        <button class="btn-unblock" onclick="refreshAll()" style="color:#58a6ff; border-color:#58a6ff;">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IP Address</th>
+              <th>Blocked At</th>
+              <th>Expires In</th>
+              <th>Offence #</th>
+              <th>Confidence</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="blocked-table-body">
+            <tr><td colspan="6" class="empty">No blocked IPs at the moment.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Live Activity Log -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">📡 Live Activity Feed</div>
+      </div>
+      <div style="padding: 12px 16px;">
+        <div class="live-log" id="live-log">
+          <div class="log-line log-info">[ Dashboard started — waiting for data… ]</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Recent Attacks -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">
+        ⚠️ Recent Attack Detections
+        <span class="badge red" id="attacks-count">0</span>
+      </div>
+      <span style="font-size:0.75rem; color:#8b949e;">Click XAI summary for full explanation</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>IP Address</th>
+            <th>Risk</th>
+            <th>Confidence</th>
+            <th>Method</th>
+            <th>Endpoint</th>
+            <th>XAI Summary</th>
+          </tr>
+        </thead>
+        <tbody id="attacks-table-body">
+          <tr><td colspan="7" class="empty">No attacks detected yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- False Positive Retraining Panel -->
+  <div class="section" style="border:1px solid #3fb950; border-radius:8px; margin-bottom:24px;">
+    <div class="section-header" style="background:#0d2137; border-radius:8px 8px 0 0;">
+      <div class="section-title" style="color:#3fb950;">
+        🔁 False Positive Feedback &amp; Model Retraining
+      </div>
+      <div style="display:flex; gap:24px; align-items:center; font-size:0.8rem;">
+        <span style="color:#8b949e;">FP Corrections Collected: <strong id="fp-count" style="color:#3fb950;">0</strong></span>
+        <span style="color:#8b949e;">Retrain Events: <strong id="retrain-count" style="color:#58a6ff;">0</strong></span>
+        <button id="retrain-btn" onclick="triggerRetrain()"
+          style="background:#238636; color:#fff; border:none; border-radius:6px;
+                 padding:6px 16px; cursor:pointer; font-size:0.8rem; font-weight:600;">
+          🔄 Retrain Model
+        </button>
+      </div>
+    </div>
+    <div style="padding:12px 16px; font-size:0.8rem; color:#8b949e; background:#161b22;">
+      When you unblock an IP (false positive), the system saves its traffic features as normal training data.
+      Click <strong style="color:#3fb950;">Retrain Model</strong> to incorporate corrections into the live detection model.
+    </div>
+    <div id="retrain-status" style="display:none; padding:10px 16px; font-size:0.85rem; font-weight:600; background:#0d1117;"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>FP Corrections Used</th>
+            <th>New F1 Score</th>
+            <th>New FPR</th>
+            <th>Time Taken</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="retrain-tbody">
+          <tr><td colspan="6" style="text-align:center;color:#8b949e;padding:20px;">No retraining events yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Mitigation Log -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">
+        📋 Mitigation Log
+        <span class="badge" id="mitigation-count">0</span>
+      </div>
+      <div style="display:flex; gap:12px; font-size:0.75rem;">
+        <span><span style="color:#f85149">■</span> BLOCKED</span>
+        <span><span style="color:#d29922">■</span> RATE LIMITED</span>
+        <span><span style="color:#8b949e">■</span> MONITORED</span>
+        <span><span style="color:#3fb950">■</span> UNBLOCKED</span>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>IP Address</th>
+            <th>Action</th>
+            <th>Risk</th>
+            <th>Confidence</th>
+            <th>Method</th>
+            <th>Duration</th>
+            <th>XAI Summary</th>
+          </tr>
+        </thead>
+        <tbody id="mitigation-table-body">
+          <tr><td colspan="8" class="empty">No mitigation actions yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Detection Method Breakdown -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-title">📊 Detection Method Breakdown</div>
+    </div>
+    <div style="padding: 20px 24px;">
+      <div id="method-breakdown" style="display:flex; flex-wrap:wrap; gap:16px;">
+        <div class="empty">Loading detection breakdown…</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── XAI Modal ──────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="xai-modal" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="document.getElementById('xai-modal').classList.remove('open')">✕</button>
+    <div class="modal-title" id="modal-title">XAI Explanation</div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- ── Toast ──────────────────────────────────────────────────────── -->
+<div id="toast"></div>
+
+
+<script>
+// ── Config ────────────────────────────────────────────────────────
+const BASE = '';  // same origin — middleware is on port 8000
+const REFRESH_MS = 3000;
+
+// ── State ─────────────────────────────────────────────────────────
+let logLines     = [];
+let prevAttacks  = 0;
+let prevBlocked  = 0;
+
+// ── Toast ─────────────────────────────────────────────────────────
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isError ? ' error' : '');
+  setTimeout(() => t.className = '', 3000);
+}
+
+// ── Live Log ──────────────────────────────────────────────────────
+function addLogLine(text, cls = '') {
+  const now = new Date().toLocaleTimeString();
+  logLines.push({ text: `[${now}] ${text}`, cls });
+  if (logLines.length > 80) logLines.shift();
+  const el = document.getElementById('live-log');
+  el.innerHTML = logLines
+    .map(l => `<div class="log-line ${l.cls}">${escHtml(l.text)}</div>`)
+    .join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtConf(c) {
+  if (c == null) return '—';
+  const pct = Math.round(c * 100);
+  return `${pct}%`;
+}
+
+function riskClass(r) {
+  if (!r) return '';
+  return 'risk-' + r.toLowerCase();
+}
+
+function actionClass(a) {
+  if (!a) return '';
+  return 'action-' + a.toLowerCase();
+}
+
+function fmtSec(s) {
+  if (s == null || s === 0) return '—';
+  if (s >= 60) return `${Math.floor(s/60)}m ${s%60}s`;
+  return `${s}s`;
+}
+
+// ── Format one indicator pill ─────────────────────────────────────
+// Indicators can be either:
+//   - A plain string  (rule-based explanation)
+//   - A dict object   (SHAP ML explanation with keys: feature, value, contribution)
+// We handle both so [object Object] never appears.
+function formatIndicatorPill(ind, direction) {
+  let text = '';
+  if (typeof ind === 'string') {
+    // Rule-based: already a human-readable sentence
+    text = ind;
+  } else if (typeof ind === 'object' && ind !== null) {
+    // SHAP: dict with feature, value, contribution, direction
+    const feat = ind.feature || '';
+    const val  = ind.value  || '';
+    const cont = ind.contribution || '';
+    text = feat + (val  ? ': ' + val  : '') + (cont ? ' — ' + cont : '');
+  } else {
+    text = String(ind);
+  }
+  // Use red pills for attack indicators, blue for normal (mitigating) factors
+  const dir = direction || (ind && ind.direction) || 'attack';
+  const style = dir === 'normal'
+    ? 'background:#0d2137; border:1px solid #58a6ff; color:#58a6ff;'
+    : '';   // default red pill from CSS
+  return `<span class="indicator-pill" style="${style}">${escHtml(text)}</span>`;
+}
+
+// ── XAI Modal ─────────────────────────────────────────────────────
+function openXai(entry) {
+  // Attack indicators (red) + normal/mitigating indicators (blue)
+  const attackInds  = entry.xai_indicators || entry.attack_indicators || [];
+  const normalInds  = entry.normal_indicators || [];
+
+  let pillsHtml = '';
+  if (attackInds.length === 0 && normalInds.length === 0) {
+    pillsHtml = '<span style="color:#8b949e;">None listed</span>';
+  } else {
+    const allPills = [
+      ...attackInds.map(i => formatIndicatorPill(i, 'attack')),
+      ...normalInds.map(i => formatIndicatorPill(i, 'normal')),
+    ];
+    pillsHtml = `<div class="modal-indicators">${allPills.join('')}</div>`;
+    if (normalInds.length > 0) {
+      pillsHtml += `<div style="margin-top:8px; font-size:0.72rem; color:#8b949e;">
+        🔴 Red = features that increased attack likelihood &nbsp;|&nbsp;
+        🔵 Blue = features that reduced it (mitigating factors)
+      </div>`;
+    }
+  }
+
+  document.getElementById('modal-title').textContent =
+    `XAI Explanation — ${entry.ip || ''} (${entry.time || ''})`;
+
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-row">
+      <span class="modal-label">IP Address</span>
+      <span class="modal-value"><span class="ip-badge">${escHtml(entry.ip || '—')}</span></span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">Risk Level</span>
+      <span class="modal-value ${riskClass(entry.risk_level)}">${escHtml(entry.risk_level || '—')}</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">Confidence</span>
+      <span class="modal-value">${fmtConf(entry.confidence)}</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">Method</span>
+      <span class="modal-value"><span class="method-tag">${escHtml(entry.detection_method || '—')}</span></span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">Summary</span>
+      <span class="modal-value">${escHtml(entry.xai_summary || '—')}</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">Reasoning</span>
+      <span class="modal-value">${escHtml(entry.xai_reasoning || entry.reasoning || '—')}</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">Indicators</span>
+      <span class="modal-value">${pillsHtml}</span>
+    </div>
+    <div class="modal-row">
+      <span class="modal-label">XAI Latency</span>
+      <span class="modal-value">${entry.xai_latency_ms ? entry.xai_latency_ms + ' ms' : '—'}</span>
+    </div>
+  `;
+  document.getElementById('xai-modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('xai-modal'))
+    document.getElementById('xai-modal').classList.remove('open');
+}
+
+// ── Unblock ───────────────────────────────────────────────────────
+async function unblockIP(ip, btn) {
+  btn.disabled = true;
+  btn.textContent = '…';
+  try {
+    const res = await fetch(`${BASE}/middleware/blocked/${encodeURIComponent(ip)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`✔ ${ip} unblocked successfully.`);
+      addLogLine(`Admin unblocked: ${ip}`, 'log-info');
+    } else {
+      showToast(data.error || 'Unblock failed.', true);
+      btn.disabled = false;
+      btn.textContent = 'Unblock';
+    }
+  } catch (err) {
+    showToast('Network error during unblock.', true);
+    btn.disabled = false;
+    btn.textContent = 'Unblock';
+  }
+  await refreshAll();
+}
+
+// ── Fetch & Render ────────────────────────────────────────────────
+
+async function loadStats() {
+  const res  = await fetch(`${BASE}/middleware/stats`);
+  const data = await res.json();
+
+  document.getElementById('stat-requests').textContent    = data.total_requests_seen ?? '—';
+  document.getElementById('stat-attacks').textContent     = data.total_attacks_detected ?? '—';
+  document.getElementById('stat-blocked').textContent     = data.currently_blocked_ips ?? '—';
+  document.getElementById('stat-rate-limited').textContent = data.currently_rate_limited ?? '—';
+  document.getElementById('stat-mitigations').textContent = data.total_mitigation_actions ?? '—';
+
+  const bd = data.mitigation_breakdown || {};
+  document.getElementById('stat-monitored').textContent   = bd.monitored ?? '—';
+
+  const newAttacks = data.total_attacks_detected || 0;
+  if (newAttacks > prevAttacks && prevAttacks > 0) {
+    const diff = newAttacks - prevAttacks;
+    addLogLine(`${diff} new attack(s) detected! Total: ${newAttacks}`, 'log-attack');
+  }
+  prevAttacks = newAttacks;
+}
+
+async function loadBlocked() {
+  const res  = await fetch(`${BASE}/middleware/blocked`);
+  const data = await res.json();
+  const list = data.blocked_ips || [];
+
+  document.getElementById('blocked-count').textContent = list.length;
+
+  const tbody = document.getElementById('blocked-table-body');
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">No blocked IPs at the moment.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(b => `
+    <tr>
+      <td><span class="ip-badge">${escHtml(b.ip)}</span></td>
+      <td>${escHtml(b.blocked_at)}</td>
+      <td>
+        <div>${escHtml(String(b.seconds_remaining))}s</div>
+        <div class="bar-wrap" style="margin-top:4px;">
+          <div class="bar-fill" style="width:${Math.min(100, (b.seconds_remaining / b.duration_seconds) * 100)}%"></div>
+        </div>
+      </td>
+      <td>#${b.block_number}</td>
+      <td>${fmtConf(b.confidence)}</td>
+      <td>
+        <button class="btn-unblock" onclick="unblockIP('${escHtml(b.ip)}', this)">Unblock</button>
+      </td>
+    </tr>
+  `).join('');
+
+  const newBlocked = list.length;
+  if (newBlocked > prevBlocked) {
+    list.slice(prevBlocked).forEach(b => {
+      addLogLine(`BLOCKED: ${b.ip} for ${b.duration_seconds}s (offence #${b.block_number})`, 'log-block');
+    });
+  }
+  prevBlocked = newBlocked;
+}
+
+async function loadAttacks() {
+  const res  = await fetch(`${BASE}/middleware/attacks`);
+  const data = await res.json();
+
+  const total   = data.total_attacks_detected || 0;
+  const recent  = (data.recent_attacks || []).slice(-50).reverse();
+  const breakdown = data.breakdown_by_signature || {};
+
+  document.getElementById('attacks-count').textContent = total;
+
+  // Breakdown cards
+  const bdEl = document.getElementById('method-breakdown');
+  const entries = Object.entries(breakdown);
+  if (entries.length === 0) {
+    bdEl.innerHTML = '<div class="empty">No attack data yet.</div>';
+  } else {
+    bdEl.innerHTML = entries.map(([method, info]) => `
+      <div style="background:#0d1117; border:1px solid #30363d; border-radius:8px; padding:14px 18px; min-width:180px;">
+        <div style="font-size:0.72rem; text-transform:uppercase; color:#8b949e; margin-bottom:6px;">${escHtml(method)}</div>
+        <div style="font-size:1.6rem; font-weight:700; color:#f0f6fc;">${info.total_detections}</div>
+        <div style="font-size:0.72rem; color:#8b949e; margin-top:4px;">${info.unique_ips_flagged} unique IPs</div>
+      </div>
+    `).join('');
+  }
+
+  const tbody = document.getElementById('attacks-table-body');
+  if (recent.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">No attacks detected yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = recent.map(a => {
+    const shortSummary = (a.xai_summary || '').substring(0, 60) + ((a.xai_summary || '').length > 60 ? '…' : '');
+    return `
+      <tr>
+        <td>${escHtml(a.time || '—')}</td>
+        <td><span class="ip-badge">${escHtml(a.ip)}</span></td>
+        <td><span class="${riskClass(a.risk_level)}">${escHtml(a.risk_level || '—')}</span></td>
+        <td>${fmtConf(a.confidence)}</td>
+        <td><span class="method-tag">${escHtml(a.detection_method || '—')}</span></td>
+        <td style="font-family:monospace; font-size:0.78rem; color:#8b949e;">${escHtml(a.endpoint || '/')}</td>
+        <td>
+          <span class="xai-summary" onclick='openXai(${JSON.stringify(a)})'
+                title="Click to see full XAI explanation">
+            ${escHtml(shortSummary || 'Click to expand')}
+          </span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function loadMitigationLog() {
+  const res  = await fetch(`${BASE}/middleware/mitigation-log`);
+  const data = await res.json();
+
+  const total  = data.total_mitigation_actions || 0;
+  const recent = (data.recent_actions || []).slice(-100).reverse();
+
+  document.getElementById('mitigation-count').textContent = total;
+
+  const tbody = document.getElementById('mitigation-table-body');
+  if (recent.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">No mitigation actions yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = recent.map(m => {
+    const shortSummary = (m.xai_summary || '').substring(0, 50) + ((m.xai_summary || '').length > 50 ? '…' : '');
+    return `
+      <tr>
+        <td>${escHtml(m.time || '—')}</td>
+        <td><span class="ip-badge">${escHtml(m.ip)}</span></td>
+        <td><span class="${actionClass(m.action)}">${escHtml(m.action || '—')}</span></td>
+        <td><span class="${riskClass(m.risk_level)}">${escHtml(m.risk_level || '—')}</span></td>
+        <td>${fmtConf(m.confidence)}</td>
+        <td><span class="method-tag">${escHtml(m.detection_method || '—')}</span></td>
+        <td>${fmtSec(m.duration_seconds)}</td>
+        <td>
+          <span class="xai-summary" onclick='openXai(${JSON.stringify(m)})'
+                title="Click to see full XAI explanation">
+            ${escHtml(shortSummary || 'Click to expand')}
+          </span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ── Main Refresh Loop ─────────────────────────────────────────────
+async function refreshAll() {
+  const dot  = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+
+  try {
+    await Promise.all([loadStats(), loadBlocked(), loadAttacks(), loadMitigationLog()]);
+    dot.classList.remove('red');
+    text.textContent = 'Live';
+    document.getElementById('last-updated').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+  } catch (err) {
+    dot.classList.add('red');
+    text.textContent = 'Offline — middleware not reachable';
+    addLogLine('⚠ Could not reach middleware API. Is it running on port 8000?', 'log-attack');
+  }
+}
+
+// ── Boot ──────────────────────────────────────────────────────────
+addLogLine('Dashboard loaded. Connecting to middleware…', 'log-info');
+refreshAll();
+loadRetrainHistory();
+setInterval(refreshAll, REFRESH_MS);
+
+// ── False Positive Retraining ──────────────────────────────────────
+async function loadRetrainHistory() {
+  try {
+    const res  = await fetch(`${BASE}/middleware/retrain-history`);
+    const data = await res.json();
+
+    document.getElementById('fp-count').textContent   = data.false_positives_collected || 0;
+    document.getElementById('retrain-count').textContent = data.retrain_count || 0;
+
+    const tbody = document.getElementById('retrain-tbody');
+    tbody.innerHTML = '';
+
+    if (!data.history || data.history.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#8b949e;padding:20px;">No retraining events yet. Unblock a false positive first.</td></tr>';
+      return;
+    }
+
+    // Show most recent first
+    const reversed = [...data.history].reverse();
+    for (const entry of reversed) {
+      const row = document.createElement('tr');
+      const statusColor = entry.success ? '#3fb950' : '#f85149';
+      const statusText  = entry.success ? 'SUCCESS' : 'FAILED';
+      row.innerHTML = `
+        <td>${entry.timestamp || '—'}</td>
+        <td>${entry.fp_count || 0}</td>
+        <td>${entry.new_f1 != null ? (entry.new_f1 * 100).toFixed(2) + '%' : '—'}</td>
+        <td>${entry.new_fpr != null ? (entry.new_fpr * 100).toFixed(2) + '%' : '—'}</td>
+        <td>${entry.retrain_time || '—'}s</td>
+        <td style="color:${statusColor};font-weight:600;">${statusText}</td>
+      `;
+      tbody.appendChild(row);
+    }
+  } catch (e) {
+    console.warn('Could not load retrain history', e);
+  }
+}
+
+async function triggerRetrain() {
+  const btn = document.getElementById('retrain-btn');
+  const status = document.getElementById('retrain-status');
+
+  btn.disabled = true;
+  btn.textContent = 'Retraining…';
+  status.style.display = 'block';
+  status.style.color = '#e3b341';
+  status.textContent = '⏳ Retraining model with false positive corrections… please wait.';
+
+  try {
+    const res  = await fetch(`${BASE}/middleware/retrain`, { method: 'POST' });
+    const data = await res.json();
+
+    if (data.success) {
+      status.style.color = '#3fb950';
+      status.textContent = `✅ Retrain complete! New F1: ${(data.new_f1 * 100).toFixed(2)}% | New FPR: ${(data.new_fpr * 100).toFixed(2)}% | ${data.fp_count} corrections used | Time: ${data.retrain_time}s`;
+      addLogLine(`✅ Model retrained — F1: ${(data.new_f1*100).toFixed(2)}%, FPR: ${(data.new_fpr*100).toFixed(2)}%`, 'log-info');
+    } else {
+      status.style.color = '#f85149';
+      status.textContent = `❌ Retrain failed: ${data.error || data.message}`;
+    }
+    loadRetrainHistory();
+  } catch (e) {
+    status.style.color = '#f85149';
+    status.textContent = '❌ Could not reach middleware. Is it running?';
+  }
+
+  btn.disabled = false;
+  btn.textContent = '🔄 Retrain Model';
+}
+</script>
+
+</body>
+</html>
